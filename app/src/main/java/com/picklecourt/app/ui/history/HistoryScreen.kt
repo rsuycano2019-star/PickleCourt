@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.picklecourt.app.data.db.MatchHistoryEntity
 import com.picklecourt.app.ui.components.*
 import com.picklecourt.app.ui.theme.*
+import com.picklecourt.app.util.HistoryExport
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,17 +34,37 @@ import java.util.Locale
 @Composable
 fun HistoryScreen() {
     val app = rememberPickleApp()
-    val vm: HistoryViewModel = viewModel { HistoryViewModel(app.repository) }
+    val vm: HistoryViewModel = viewModel { HistoryViewModel(app.repository, app) }
     val matches by vm.matches.collectAsStateWithLifecycle()
     val leaders by vm.leaderboard.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
 
     var tab by remember { mutableIntStateOf(0) }
     var deleteTarget by remember { mutableStateOf<MatchHistoryEntity?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var exportMenu by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        vm.events.collect { e ->
+            val uri = e.uri
+            val result = snackbar.showSnackbar(
+                message = e.message,
+                actionLabel = if (uri != null) "Share" else null,
+                withDismissAction = uri == null,
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed && uri != null) {
+                HistoryExport.share(context, uri, e.mime)
+            }
+        }
+    }
 
     Scaffold(
         containerColor = Charcoal,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
@@ -54,6 +76,33 @@ fun HistoryScreen() {
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = { exportMenu = true }, enabled = matches.isNotEmpty() && !busy) {
+                            Icon(Icons.Filled.Download, contentDescription = "Download history")
+                        }
+                        DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Save as image")
+                                        Text("PNG · saved to Pictures", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                },
+                                leadingIcon = { Icon(Icons.Filled.Image, null, tint = Volt) },
+                                onClick = { exportMenu = false; vm.exportImage() }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("Export as CSV")
+                                        Text("Excel / Sheets · saved to Downloads", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    }
+                                },
+                                leadingIcon = { Icon(Icons.Filled.TableChart, null, tint = Sky) },
+                                onClick = { exportMenu = false; vm.exportCsv() }
+                            )
+                        }
+                    }
                     IconButton(onClick = { confirmClear = true }, enabled = matches.isNotEmpty()) {
                         Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear history")
                     }
@@ -73,6 +122,9 @@ fun HistoryScreen() {
             ) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Matches") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Players") })
+            }
+            if (busy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Volt, trackColor = Slate)
             }
 
             if (tab == 0) {
