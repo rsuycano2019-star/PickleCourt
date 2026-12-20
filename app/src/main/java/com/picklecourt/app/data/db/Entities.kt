@@ -1,5 +1,6 @@
 package com.picklecourt.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -45,7 +46,9 @@ data class QueueEntryEntity(
     val isNextUp: Boolean = false,
     /** Players sharing the same non-null tag are kept together as a pair. */
     val groupTag: String? = null,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    /** Sitting out: keeps their place in line but is skipped when filling courts. */
+    @ColumnInfo(defaultValue = "0") val isPaused: Boolean = false
 )
 
 /** Queue row joined with its player. */

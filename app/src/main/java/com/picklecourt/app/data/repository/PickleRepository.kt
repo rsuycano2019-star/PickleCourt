@@ -300,8 +300,17 @@ class PickleRepository(private val db: AppDatabase) {
 
     suspend fun clearQueue() = queueDao.clear()
 
+    /** Sit out / back in: the player keeps their place but is skipped when filling courts. */
+    suspend fun togglePaused(playerId: Long) {
+        db.withTransaction {
+            val e = queueDao.getAll().firstOrNull { it.playerId == playerId } ?: return@withTransaction
+            queueDao.updateAll(listOf(e.copy(isPaused = !e.isPaused)))
+        }
+    }
+
+    /** Players who can be sent to a court (sitting-out players are skipped). */
     private suspend fun queueCandidates(): List<QueueCandidate> =
-        queueDao.getAll().map {
+        queueDao.getAll().filter { !it.isPaused }.map {
             QueueCandidate(it.playerId, it.position, it.isNextUp, it.groupTag)
         }
 

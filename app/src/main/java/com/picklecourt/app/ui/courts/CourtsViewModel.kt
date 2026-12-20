@@ -35,7 +35,8 @@ class CourtsViewModel(private val repo: PickleRepository) : ViewModel() {
             courts.map { CourtUi(it, byCourt[it.id]?.session) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val queueCount: StateFlow<Int> = repo.queue.map { it.size }
+    /** Players ready to play (sitting-out players don't count). */
+    val queueCount: StateFlow<Int> = repo.queue.map { q -> q.count { !it.entry.isPaused } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val settings: StateFlow<SettingsEntity> = repo.settings

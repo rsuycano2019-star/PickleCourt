@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -157,7 +158,12 @@ fun QueueScreen() {
             if (ui.queue.isNotEmpty()) {
                 item(key = "h-queue") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionLabel("Waiting (${ui.fullQueueSize})", modifier = Modifier.weight(1f))
+                        SectionLabel(
+                            if (ui.sittingOutCount > 0)
+                                "Waiting (${ui.fullQueueSize - ui.sittingOutCount} · ${ui.sittingOutCount} sitting out)"
+                            else "Waiting (${ui.fullQueueSize})",
+                            modifier = Modifier.weight(1f)
+                        )
                         FilledTonalButton(
                             onClick = { vm.shuffleQueue() },
                             enabled = ui.fullQueueSize >= 2,
@@ -186,6 +192,7 @@ fun QueueScreen() {
                         onDown = { vm.moveDown(qp.player.id) },
                         onFront = { vm.moveToFront(qp.player.id) },
                         onToggleNextUp = { vm.toggleNextUp(qp.player.id) },
+                        onTogglePause = { vm.togglePaused(qp.player.id) },
                         onPair = { pairFrom = qp },
                         onUnpair = { vm.unpair(qp.player.id) },
                         onRemove = { vm.remove(qp.player.id) },
@@ -289,6 +296,7 @@ private fun QueueRow(
     onDown: () -> Unit,
     onFront: () -> Unit,
     onToggleNextUp: () -> Unit,
+    onTogglePause: () -> Unit,
     onPair: () -> Unit,
     onUnpair: () -> Unit,
     onRemove: () -> Unit,
@@ -296,12 +304,13 @@ private fun QueueRow(
 ) {
     val p = qp.player
     val nextUp = qp.entry.isNextUp
+    val paused = qp.entry.isPaused
     var menu by remember { mutableStateOf(false) }
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = SurfaceElevated,
-        border = BorderStroke(1.dp, if (nextUp) Volt else OutlineSoft),
+        color = if (paused) Slate else SurfaceElevated,
+        border = BorderStroke(1.dp, if (paused) Amber.copy(alpha = 0.45f) else if (nextUp) Volt else OutlineSoft),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -309,22 +318,58 @@ private fun QueueRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "${index + 1}",
+                if (paused) "–" else "${index + 1}",
                 style = MaterialTheme.typography.titleLarge,
-                color = if (index < 4) Volt else TextMuted,
+                color = if (!paused && index < 4) Volt else TextMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(34.dp)
             )
-            PlayerAvatar(p.name, p.colorArgb.toColor(), size = 42.dp)
+            PlayerAvatar(
+                p.name,
+                p.colorArgb.toColor().copy(alpha = if (paused) 0.4f else 1f),
+                size = 42.dp
+            )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    p.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (paused) TextSecondary else TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("★ ${formatSkill(p.skillRating)}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    if (nextUp) Pill("NEXT UP", Volt, filled = true)
+                    if (paused) Pill("SITTING OUT", Amber)
+                    else if (nextUp) Pill("NEXT UP", Volt, filled = true)
+                }
+                Spacer(Modifier.height(4.dp))
+                Surface(
+                    onClick = onTogglePause,
+                    shape = RoundedCornerShape(50),
+                    color = if (paused) VoltDim else SurfaceHigh,
+                    border = BorderStroke(1.dp, if (paused) Volt else OutlineGray)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                            contentDescription = null,
+                            tint = if (paused) Volt else TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (paused) "Back in" else "Sit out",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (paused) Volt else TextSecondary
+                        )
+                    }
                 }
                 if (partnerName != null) {
                     Text("🔗 Paired with $partnerName", style = MaterialTheme.typography.bodySmall, color = Sky, maxLines = 1)
@@ -342,6 +387,13 @@ private fun QueueRow(
                     Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = TextSecondary)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (paused) "Back in (play again)" else "Sit out (skip for now)") },
+                        leadingIcon = {
+                            Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, null, tint = Amber)
+                        },
+                        onClick = { menu = false; onTogglePause() }
+                    )
                     DropdownMenuItem(
                         text = { Text("Move to front") },
                         leadingIcon = { Icon(Icons.Filled.VerticalAlignTop, null) },

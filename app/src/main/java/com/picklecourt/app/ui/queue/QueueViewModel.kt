@@ -43,6 +43,7 @@ fun parseNames(text: String): List<String> {
 data class QueueUiState(
     val queue: List<QueuedPlayer> = emptyList(),
     val fullQueueSize: Int = 0,
+    val sittingOutCount: Int = 0,
     val queueIndex: Map<Long, Int> = emptyMap(),
     val partnerNames: Map<Long, String> = emptyMap(),
     val onCourt: List<OnCourtPlayer> = emptyList(),
@@ -139,6 +140,7 @@ class QueueViewModel(
             QueueUiState(
                 queue = queue.filter { matches(it.player) },
                 fullQueueSize = queue.size,
+                sittingOutCount = queue.count { it.entry.isPaused },
                 queueIndex = queue.mapIndexed { i, qp -> qp.player.id to i }.toMap(),
                 partnerNames = partners,
                 onCourt = players.filter { it.id in onCourt && matches(it) }
@@ -209,6 +211,10 @@ class QueueViewModel(
 
     fun moveToFront(id: Long) {
         viewModelScope.launch { repo.moveToFront(id) }
+    }
+
+    fun togglePaused(id: Long) {
+        viewModelScope.launch { repo.togglePaused(id) }
     }
 
     fun toggleNextUp(id: Long) {
