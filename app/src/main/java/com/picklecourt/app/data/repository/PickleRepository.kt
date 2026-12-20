@@ -84,6 +84,25 @@ class PickleRepository(private val db: AppDatabase) {
         return id
     }
 
+    /**
+     * Adds many players at once (e.g. from a .txt file). Names already in the roster
+     * (case-insensitive) are skipped. Returns how many were added.
+     */
+    suspend fun addPlayersBulk(names: List<String>, addToQueue: Boolean): Int = db.withTransaction {
+        val existing = playerDao.getAllOnce().map { it.name.trim().lowercase() }.toMutableSet()
+        var colorIndex = existing.size
+        val newIds = mutableListOf<Long>()
+        names.forEach { raw ->
+            val name = raw.trim()
+            if (name.isNotEmpty() && existing.add(name.lowercase())) {
+                val color = BULK_COLORS[colorIndex++ % BULK_COLORS.size]
+                newIds += playerDao.insert(PlayerEntity(name = name, colorArgb = color))
+            }
+        }
+        if (addToQueue && newIds.isNotEmpty()) writeQueueOrder(queueIds() + newIds)
+        newIds.size
+    }
+
     /** Updates a player and refreshes their name/color inside any live match. */
     suspend fun updatePlayer(player: PlayerEntity) {
         db.withTransaction {
@@ -440,6 +459,12 @@ class PickleRepository(private val db: AppDatabase) {
         }
     }
 }
+
+/** Accent colors handed out round-robin to imported players. */
+private val BULK_COLORS = listOf(
+    0xFFC6FF00, 0xFF10B981, 0xFF38BDF8, 0xFFFFB020, 0xFFFF5A5F,
+    0xFFA78BFA, 0xFFF472B6, 0xFF2DD4BF, 0xFFFB923C, 0xFFE2E8F0
+)
 
 // ---------------- Slot mapping helpers (rename/recolor live players) ----------------
 

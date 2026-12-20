@@ -1,7 +1,12 @@
 package com.picklecourt.app.ui.queue
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import com.picklecourt.app.data.db.PlayerEntity
 import com.picklecourt.app.data.db.QueuedPlayer
 import com.picklecourt.app.data.repository.PickleRepository
@@ -21,6 +26,20 @@ import kotlinx.coroutines.launch
 
 data class OnCourtPlayer(val player: PlayerEntity, val courtName: String)
 
+private val LIST_MARKER = Regex("""^\s*(\d+\s*[.)\-:]\s*|[-*•·]\s*)""")
+
+/**
+ * One name per line. Strips "1." / "2)" / "-" / "•" style prefixes, trims spaces,
+ * drops blank lines and duplicates (case-insensitive), and caps each name at 40 characters.
+ */
+fun parseNames(text: String): List<String> {
+    val seen = mutableSetOf<String>()
+    return text.removePrefix("\uFEFF")
+        .lines()
+        .map { it.replace(LIST_MARKER, "").replace(Regex("\\s+"), " ").trim().take(40) }
+        .filter { it.isNotEmpty() && seen.add(it.lowercase()) }
+}
+
 data class QueueUiState(
     val queue: List<QueuedPlayer> = emptyList(),
     val fullQueueSize: Int = 0,
@@ -32,7 +51,57 @@ data class QueueUiState(
     val totalPlayers: Int = 0
 )
 
-class QueueViewModel(private val repo: PickleRepository) : ViewModel() {
+/** Names found in a .txt file, before the user confirms the import. */
+data class ImportPreview(val newNames: List<String>, val alreadyInRoster: Int)
+
+class QueueViewModel(
+    private val repo: PickleRepository,
+    private val appContext: Context
+) : ViewModel() {
+
+    private val _importPreview = MutableStateFlow<ImportPreview?>(null)
+    val importPreview: StateFlow<ImportPreview?> = _importPreview.asStateFlow()
+
+    /** Reads a picked .txt file: one name per line; numbering/bullets and blank lines are ignored. */
+    fun readImportFile(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = input.readBytes()
+                        if (bytes.size > 1_000_000) error("File is too large (max 1 MB)")
+                        String(bytes, Charsets.UTF_8)
+                    } ?: error("Couldn't open the file")
+                }
+                val parsed = parseNames(text)
+                if (parsed.isEmpty()) {
+                    _messages.emit("No names found. Put one name per line in the .txt file.")
+                    return@launch
+                }
+                val existing = repo.players.first().map { it.name.trim().lowercase() }.toSet()
+                val fresh = parsed.filter { it.lowercase() !in existing }
+                _importPreview.value = ImportPreview(fresh, parsed.size - fresh.size)
+            } catch (e: Exception) {
+                _messages.emit("Couldn't read the file: ${e.message ?: "unknown error"}")
+            }
+        }
+    }
+
+    fun confirmImport(addToQueue: Boolean) {
+        val preview = _importPreview.value ?: return
+        _importPreview.value = null
+        viewModelScope.launch {
+            val added = repo.addPlayersBulk(preview.newNames, addToQueue)
+            _messages.emit(
+                "Added $added player${if (added == 1) "" else "s"}" +
+                    if (addToQueue && added > 0) " to the roster and queue" else ""
+            )
+        }
+    }
+
+    fun cancelImport() {
+        _importPreview.value = null
+    }
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()

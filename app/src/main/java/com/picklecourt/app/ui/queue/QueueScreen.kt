@@ -1,5 +1,7 @@
 package com.picklecourt.app.ui.queue
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,9 +43,15 @@ private fun recordText(r: PlayerRecord?): String =
 @Composable
 fun QueueScreen() {
     val app = rememberPickleApp()
-    val vm: QueueViewModel = viewModel { QueueViewModel(app.repository) }
+    val vm: QueueViewModel = viewModel { QueueViewModel(app.repository, app) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    val importPreview by vm.importPreview.collectAsStateWithLifecycle()
+
+    val pickTxt = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.readImportFile(uri)
+    }
+    val launchImport: () -> Unit = { pickTxt.launch("text/*") }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -78,6 +86,9 @@ fun QueueScreen() {
                     }
                 },
                 actions = {
+                    IconButton(onClick = launchImport) {
+                        Icon(Icons.Filled.UploadFile, contentDescription = "Import names from .txt")
+                    }
                     IconButton(onClick = { vm.addAllAvailable() }) {
                         Icon(Icons.Filled.GroupAdd, contentDescription = "Queue all available")
                     }
@@ -192,7 +203,20 @@ fun QueueScreen() {
                     deleteTarget = current
                 }
             } else null,
+            onImport = if (current == null) {
+                {
+                    editorOpen = false
+                    launchImport()
+                }
+            } else null,
             onDismiss = { editorOpen = false }
+        )
+    }
+    importPreview?.let { preview ->
+        ImportPreviewDialog(
+            preview = preview,
+            onConfirm = { addToQueue -> vm.confirmImport(addToQueue) },
+            onDismiss = { vm.cancelImport() }
         )
     }
     pairFrom?.let { from ->
@@ -430,6 +454,7 @@ private fun PlayerEditorDialog(
     initial: PlayerEntity?,
     onSave: (name: String, skill: Double, color: Long, resting: Boolean, addToQueue: Boolean) -> Unit,
     onDelete: (() -> Unit)?,
+    onImport: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
@@ -495,6 +520,23 @@ private fun PlayerEditorDialog(
                         Checkbox(checked = addToQueue, onCheckedChange = { addToQueue = it })
                         Text("Add to the queue now")
                     }
+                    if (onImport != null) {
+                        HorizontalDivider(color = OutlineSoft)
+                        OutlinedButton(
+                            onClick = onImport,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Icon(Icons.Filled.UploadFile, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Import names from .txt file")
+                        }
+                        Text(
+                            "Optional: one player name per line",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -524,6 +566,70 @@ private fun PlayerEditorDialog(
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun ImportPreviewDialog(
+    preview: ImportPreview,
+    onConfirm: (addToQueue: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var addToQueue by remember { mutableStateOf(true) }
+    val count = preview.newNames.size
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceElevated,
+        icon = { Icon(Icons.Filled.UploadFile, null, tint = Volt) },
+        title = { Text(if (count == 0) "Nothing new to import" else "Import $count player${if (count == 1) "" else "s"}?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (preview.alreadyInRoster > 0) {
+                    Text(
+                        "${preview.alreadyInRoster} name${if (preview.alreadyInRoster == 1) " is" else "s are"} already in your roster and will be skipped.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Amber
+                    )
+                }
+                if (count > 0) {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 300.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(preview.newNames.size) { i ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                                Text(
+                                    "${i + 1}.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted,
+                                    modifier = Modifier.width(32.dp)
+                                )
+                                Text(preview.newNames[i], style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = addToQueue, onCheckedChange = { addToQueue = it })
+                        Text("Also add them to the queue")
+                    }
+                    Text(
+                        "Skill starts at 3.0 and colors are assigned automatically. You can edit each player later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (count > 0) {
+                TextButton(onClick = { onConfirm(addToQueue) }) { Text("Import") }
+            } else {
+                TextButton(onClick = onDismiss) { Text("OK") }
+            }
+        },
+        dismissButton = if (count > 0) {
+            { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        } else null
     )
 }
 
