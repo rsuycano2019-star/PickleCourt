@@ -27,13 +27,13 @@ jobs:
       - name: Build APK
         run: gradle assembleDebug --stacktrace
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk PickleCourt.apk
+      - name: Rename APK with version
+        run: cp app/build/outputs/apk/debug/app-debug.apk "PickleCourt-v1.0.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PickleCourt-apk-${{ github.run_number }}
-          path: PickleCourt.apk
+          name: PickleCourt-v1.0.${{ github.run_number }}
+          path: PickleCourt-v1.0.${{ github.run_number }}.apk
           if-no-files-found: error
 
       - name: Publish release (latest APK)
@@ -42,7 +42,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: PickleCourt 1.0.${{ github.run_number }}
           body: |
-            Tap PickleCourt.apk below to download, then open it to install or update.
+            Tap PickleCourt-v1.0.${{ github.run_number }}.apk below to download, then open it to install or update.
             Built from ${{ github.sha }}.
-          files: PickleCourt.apk
+          files: PickleCourt-v1.0.${{ github.run_number }}.apk
           make_latest: true

@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +30,15 @@ fun SettingsScreen() {
 
     var confirmHistory by remember { mutableStateOf(false) }
     var confirmQueue by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        try {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+        } catch (_: Exception) {
+            "?"
+        }
+    }
 
     Scaffold(
         containerColor = Charcoal,
@@ -120,7 +130,11 @@ fun SettingsScreen() {
 
             SectionLabel("About")
             SettingsCard {
-                Text("PickleCourt", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("PickleCourt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Pill("v$appVersion", Volt)
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "Works 100% offline. All players, courts, live matches and history are stored on this device only.",
                     style = MaterialTheme.typography.bodySmall,
