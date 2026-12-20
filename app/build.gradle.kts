@@ -19,13 +19,18 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    // Permanent signing key so every new build installs as an UPDATE over the old app.
     val keystore = rootProject.file("app/signing/picklecourt.jks")
+    val signingProps = java.util.Properties().apply {
+        val f = rootProject.file("app/signing/signing.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
     signingConfigs {
         create("pickle") {
             storeFile = keystore
-            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-            keyAlias = "picklecourt"
-            keyPassword = System.getenv("SIGNING_STORE_PASSWORD")
+            storePassword = signingProps.getProperty("storePassword")
+            keyAlias = signingProps.getProperty("keyAlias", "picklecourt")
+            keyPassword = signingProps.getProperty("keyPassword")
         }
     }
 

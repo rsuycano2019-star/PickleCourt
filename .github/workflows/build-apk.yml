@@ -21,20 +21,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Restore signing key
-        env:
-          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$SIGNING_KEYSTORE_B64" ]; then
-            echo "::error::Missing SIGNING_KEYSTORE_B64 secret. Updates would not install over the old app."
-            exit 1
-          fi
-          mkdir -p app/signing
-          echo "$SIGNING_KEYSTORE_B64" | base64 -d > app/signing/picklecourt.jks
-
       - name: Build APK
-        env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
         run: gradle assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
