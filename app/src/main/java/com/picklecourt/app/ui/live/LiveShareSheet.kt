@@ -57,6 +57,8 @@ fun LiveShareSheet(onDismiss: () -> Unit) {
     val server = app.liveServer
     val running by server.running.collectAsStateWithLifecycle()
     val port by server.port.collectAsStateWithLifecycle()
+    val pin by server.pin.collectAsStateWithLifecycle()
+    var forScorers by remember { mutableStateOf(false) }
 
     var addresses by remember { mutableStateOf(LiveServer.lanAddresses()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -64,7 +66,8 @@ fun LiveShareSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     val current: LanAddress? = addresses.getOrNull(selected) ?: addresses.firstOrNull()
-    val url = if (running && current != null) "http://${current.ip}:$port" else null
+    val base = if (running && current != null) "http://${current.ip}:$port" else null
+    val url = base?.let { if (forScorers) "$it/score" else it }
     val qr = remember(url) { url?.let { qrBitmap(it) } }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceElevated) {
@@ -83,7 +86,7 @@ fun LiveShareSheet(onDismiss: () -> Unit) {
                 if (running) Pill("LIVE", Emerald, filled = true)
             }
             Text(
-                "People on the same Wi-Fi, or connected to this phone's hotspot, can watch courts and the queue live in their browser. They don't need the app or internet.",
+                "People on the same Wi-Fi, or connected to this phone's hotspot, can watch courts and the queue live in their browser, and court scorers can score from their own phones. No app or internet needed.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
@@ -98,7 +101,7 @@ fun LiveShareSheet(onDismiss: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text("Share on this network", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (running) "On · read-only for viewers" else "Off",
+                            if (running) "On · this phone is the host" else "Off",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (running) Emerald else TextMuted
                         )
@@ -139,6 +142,37 @@ fun LiveShareSheet(onDismiss: () -> Unit) {
                         )
                     }
                 } else {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(Slate)
+                            .padding(4.dp)
+                    ) {
+                        listOf(false to "Viewers", true to "Scorers").forEach { (value, label) ->
+                            val sel = value == forScorers
+                            Surface(
+                                onClick = { forScorers = value },
+                                shape = MaterialTheme.shapes.small,
+                                color = if (sel) Volt else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) Charcoal else TextSecondary)
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        if (forScorers)
+                            "Court scorers scan this, enter the PIN, pick their court and score on their own phone. Every point goes through this phone, so all screens stay in sync."
+                        else
+                            "Players and spectators scan this to watch courts and the queue. View only, no scoring.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
                     if (addresses.size > 1) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             addresses.forEachIndexed { i, a ->
@@ -183,6 +217,36 @@ fun LiveShareSheet(onDismiss: () -> Unit) {
                             color = TextMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
+                        if (forScorers) {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = Slate,
+                                border = BorderStroke(2.dp, Amber),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("SCORER PIN", style = MaterialTheme.typography.labelMedium, color = Amber)
+                                        Text(
+                                            pin,
+                                            fontSize = 40.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 8.sp,
+                                            color = TextPrimary
+                                        )
+                                    }
+                                    OutlinedButton(onClick = { server.regeneratePin() }, shape = MaterialTheme.shapes.medium) {
+                                        Text("New PIN")
+                                    }
+                                }
+                            }
+                            Text(
+                                "A new PIN logs out all scorers. Only share it with people who should score.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
                 OutlinedButton(

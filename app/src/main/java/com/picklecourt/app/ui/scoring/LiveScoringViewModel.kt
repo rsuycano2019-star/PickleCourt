@@ -73,17 +73,30 @@ class LiveScoringViewModel(
         }
     }
 
-    private fun apply(next: MatchSession) {
-        if (next === _session.value) return
-        _session.value = next
+    /**
+     * Applies [transform] instantly on screen, then atomically on the saved match.
+     * The saved write always starts from the latest score, so points added by remote
+     * scorers on other phones are never overwritten. After the last pending write the
+     * screen re-syncs with the saved state.
+     */
+    private fun act(transform: (MatchSession) -> MatchSession): Boolean {
+        val local = _session.value ?: return false
+        val optimistic = transform(local)
+        if (optimistic === local) return false
+        _session.value = optimistic
         pendingWrites++
         viewModelScope.launch {
             try {
-                writeMutex.withLock { repo.saveSession(courtId, next) }
+                writeMutex.withLock { repo.mutateMatch(courtId) { s -> transform(s) to Unit } }
             } finally {
                 pendingWrites--
             }
+            if (pendingWrites == 0) {
+                val saved = repo.observeMatch(courtId).first()
+                if (saved != null && pendingWrites == 0) _session.value = saved.session
+            }
         }
+        return true
     }
 
     // ---------------- Rally controls ----------------
@@ -91,15 +104,13 @@ class LiveScoringViewModel(
     fun pointForServingTeam() {
         val s = _session.value ?: return
         val result = PickleballScoringEngine.servingTeamWinsRally(s)
-        apply(result.session)
-        handleEvents(result.events)
+        if (act { PickleballScoringEngine.servingTeamWinsRally(it).session }) handleEvents(result.events)
     }
 
     fun rallyForReceivingTeam() {
         val s = _session.value ?: return
         val result = PickleballScoringEngine.receivingTeamWinsRally(s)
-        apply(result.session)
-        handleEvents(result.events)
+        if (act { PickleballScoringEngine.receivingTeamWinsRally(it).session }) handleEvents(result.events)
     }
 
     private fun handleEvents(events: Set<RallyEvent>) {
@@ -116,46 +127,39 @@ class LiveScoringViewModel(
     // ---------------- Undo / Redo ----------------
 
     fun undo() {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.undo(s))
+        act { PickleballScoringEngine.undo(it) }
         haptics.tap()
     }
 
     fun redo() {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.redo(s))
+        act { PickleballScoringEngine.redo(it) }
         haptics.tap()
     }
 
     // ---------------- Switching ----------------
 
     fun switchCourtSides(team: Team) {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.switchCourtSides(s, team))
+        act { PickleballScoringEngine.switchCourtSides(it, team) }
         haptics.tap()
     }
 
     fun switchEnds() {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.switchEnds(s))
+        act { PickleballScoringEngine.switchEnds(it) }
         haptics.tap()
     }
 
     fun swapBetweenTeams(teamAPlayerId: Long, teamBPlayerId: Long) {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.swapBetweenTeams(s, teamAPlayerId, teamBPlayerId))
+        act { PickleballScoringEngine.swapBetweenTeams(it, teamAPlayerId, teamBPlayerId) }
         haptics.tap()
     }
 
     fun setServer(team: Team, playerId: Long, serverNumber: Int) {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.setServer(s, team, playerId, serverNumber))
+        act { PickleballScoringEngine.setServer(it, team, playerId, serverNumber) }
         haptics.tap()
     }
 
     fun finishEarly() {
-        val s = _session.value ?: return
-        apply(PickleballScoringEngine.finishEarly(s))
+        act { PickleballScoringEngine.finishEarly(it) }
         haptics.win()
     }
 

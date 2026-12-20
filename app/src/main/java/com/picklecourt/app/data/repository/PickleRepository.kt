@@ -394,6 +394,29 @@ class PickleRepository(private val db: AppDatabase) {
         writeQueueOrder(queueIds() - (teamAIds + teamBIds).toSet())
     }
 
+    /**
+     * Atomic read-modify-write of a court's live match. Used by the host screen and by
+     * remote scorers, so taps from different phones are applied one after another on
+     * the latest score and never overwrite each other. Returns null if the court has no match.
+     */
+    suspend fun <T> mutateMatch(
+        courtId: Long,
+        block: (MatchSession) -> Pair<MatchSession, T>
+    ): Pair<MatchSession, T>? = db.withTransaction {
+        val m = activeMatchDao.get(courtId)
+        if (m == null) {
+            null
+        } else {
+            val result = block(m.session)
+            if (result.first !== m.session) {
+                activeMatchDao.upsert(
+                    ActiveMatchEntity(courtId = courtId, session = result.first, updatedAt = System.currentTimeMillis())
+                )
+            }
+            result
+        }
+    }
+
     suspend fun saveSession(courtId: Long, session: MatchSession) {
         activeMatchDao.upsert(
             ActiveMatchEntity(courtId = courtId, session = session, updatedAt = System.currentTimeMillis())

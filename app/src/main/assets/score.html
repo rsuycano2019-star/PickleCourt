@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>PickleCourt · Scorer</title>
+<style>
+  :root{
+    --bg:#111418; --slate:#1A1F26; --card:#232A33; --high:#2C3540; --line:#2A323C;
+    --volt:#C6FF00; --voltdim:#3A4A00; --sky:#38BDF8; --amber:#FFB020; --emerald:#10B981; --danger:#FF5A5F;
+    --text:#FFFFFF; --text2:#AAB4C0; --muted:#6B7684; --court:#1C3554; --kitchen:#244870;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+  header{position:sticky;top:0;z-index:5;background:rgba(17,20,24,.95);border-bottom:1px solid var(--line);
+    padding:12px 14px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:18px;margin:0;font-weight:900;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header h1 span{color:var(--volt)}
+  .conn{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:var(--text2)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--emerald)}
+  .dot.off{background:var(--danger)}
+  .hbtn{background:var(--high);color:var(--text);border:1px solid var(--line);border-radius:12px;
+    padding:8px 12px;font-weight:700;font-size:13px}
+  main{padding:14px;max-width:560px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
+  .muted{color:var(--text2);font-size:14px}
+  .small{color:var(--muted);font-size:12px}
+  h2{font-size:22px;margin:4px 0 6px}
+  input.pin{width:100%;font-size:40px;font-weight:900;letter-spacing:16px;text-align:center;
+    background:var(--slate);color:var(--text);border:2px solid var(--line);border-radius:18px;padding:14px;margin:14px 0}
+  input.pin:focus{outline:none;border-color:var(--volt)}
+  button{font-family:inherit;cursor:pointer;border:0}
+  button:disabled{opacity:.45}
+  .primary{width:100%;background:var(--volt);color:var(--bg);font-size:20px;font-weight:900;border-radius:20px;padding:18px}
+  .err{color:var(--danger);font-size:14px;margin-top:10px;min-height:18px}
+  .courtbtn{width:100%;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);
+    border-radius:20px;padding:16px;margin-top:10px;display:flex;align-items:center;gap:10px}
+  .courtbtn .n{font-size:18px;font-weight:800;flex:1}
+  .badge{font-size:10.5px;font-weight:800;letter-spacing:.7px;padding:4px 10px;border-radius:99px;border:1px solid}
+  .b-EMPTY{color:var(--muted);border-color:var(--muted)}
+  .b-ACTIVE{color:var(--emerald);border-color:rgba(16,185,129,.6);background:rgba(16,185,129,.12)}
+  .b-GAME_POINT{color:var(--bg);background:var(--amber);border-color:var(--amber)}
+  .b-FINISHED{color:var(--sky);border-color:rgba(56,189,248,.6);background:rgba(56,189,248,.12)}
+  .scorebox{text-align:center;background:var(--slate);border:1px solid var(--line);border-radius:22px;padding:12px 12px 14px}
+  .scorebox.gp{border-color:var(--amber)}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:.9px;color:var(--muted)}
+  .call{font-size:76px;font-weight:900;letter-spacing:-2px;line-height:1.05}
+  .scorebox.gp .call{color:var(--amber)}
+  .srv{color:var(--amber);font-size:14px;font-weight:600}
+  .gpill{display:inline-block;background:var(--amber);color:var(--bg);font-weight:900;font-size:12px;
+    padding:5px 12px;border-radius:99px;letter-spacing:.5px}
+  .teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .team{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px}
+  .team.serving{border:2px solid var(--amber)}
+  .tl{font-size:12px;font-weight:800;letter-spacing:.5px}
+  .ts{font-size:44px;font-weight:900;line-height:1.1}
+  .tn{font-size:13px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .big{width:100%;border-radius:24px;padding:16px;margin-top:12px;font-weight:900;letter-spacing:.5px;display:block}
+  .big .t{font-size:26px}
+  .big .s{font-size:12px;font-weight:600;opacity:.75;margin-top:2px}
+  .b-point{background:var(--volt);color:var(--bg);min-height:104px}
+  .b-fault{background:var(--amber);color:var(--bg);min-height:88px}
+  .row{display:flex;gap:10px;margin-top:12px}
+  .tile{flex:1;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:18px;
+    padding:12px 6px;font-weight:700;font-size:13px;min-height:62px}
+  .court{margin-top:14px;background:var(--court);border:2px solid rgba(255,255,255,.8);border-radius:18px;padding:4px}
+  .half{display:grid;grid-template-columns:1fr 2px 1fr}
+  .cell{margin:4px;border-radius:12px;border:1px solid rgba(255,255,255,.12);min-height:62px;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:700;text-align:center;padding:4px}
+  .cell .sd{font-size:9px;color:var(--text2);font-weight:600}
+  .cell.srv{border:2px solid var(--amber);background:rgba(255,176,32,.18)}
+  .cell.srv::after{content:"● SERVING";font-size:9px;color:var(--amber)}
+  .cline{background:rgba(255,255,255,.8)}
+  .kitchen{background:var(--kitchen);height:18px;font-size:8px;color:rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center}
+  .net{height:4px;background:#fff}
+  .tname{font-size:11px;font-weight:800;padding:2px 8px}
+  .rot{width:100%;text-align:left;border-radius:18px;padding:14px;margin-top:10px;background:var(--card);
+    color:var(--text);border:1px solid var(--line)}
+  .rot.def{background:var(--volt);color:var(--bg);border-color:var(--volt)}
+  .rot .t{font-size:17px;font-weight:900}
+  .rot .s{font-size:12px;opacity:.75;margin-top:2px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--high);color:var(--text);
+    border:1px solid var(--line);padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;
+    opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center;z-index:20}
+  .toast.show{opacity:1}
+  .banner{background:rgba(255,176,32,.14);border:1px solid var(--amber);color:var(--amber);border-radius:16px;
+    padding:12px 14px;margin-top:12px;font-weight:700;display:none}
+  .banner.show{display:block}
+  .seg{display:flex;background:var(--slate);border-radius:16px;padding:4px;margin-top:12px}
+  .seg button{flex:1;padding:12px;border-radius:12px;background:transparent;color:var(--text2);font-weight:800;font-size:15px}
+  .seg button.on{background:var(--volt);color:var(--bg)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Pickle<span>Court</span> Scorer</h1>
+  <div class="conn"><div id="dot" class="dot"></div><span id="stat">LIVE</span></div>
+  <button class="hbtn hidden" id="switchBtn">Courts</button>
+</header>
+<main>
+  <!-- Step 1: PIN -->
+  <section id="vPin" class="hidden">
+    <div class="card">
+      <h2>Enter scorer PIN</h2>
+      <div class="muted">Ask the host for the 4-digit PIN. It's shown on the host phone under Live scoreboard → Scorers.</div>
+      <input id="pin" class="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
+      <button class="primary" id="pinBtn">Continue</button>
+      <div class="err" id="pinErr"></div>
+    </div>
+  </section>
+
+  <!-- Step 2: pick court -->
+  <section id="vCourts" class="hidden">
+    <h2>Pick your court</h2>
+    <div class="muted">You'll score this court from this phone. The host phone updates live.</div>
+    <div id="courtList"></div>
+  </section>
+
+  <!-- Step 3: score -->
+  <section id="vScore" class="hidden">
+    <div id="scoreArea"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+  var VOLT = "#C6FF00", SKY = "#38BDF8";
+  var state = null, pin = null, courtId = null, busy = false, fails = 0, doublesChoice = true, midpointShown = {};
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+  function store(k, v){ try { if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
+  function load(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function toast(msg){ var t = $("toast"); t.textContent = msg; t.className = "toast show";
+    clearTimeout(toast._t); toast._t = setTimeout(function(){ t.className = "toast"; }, 2200); }
+  function buzz(ms){ try { if(navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+
+  function show(view){
+    ["vPin","vCourts","vScore"].forEach(function(v){ $(v).className = v === view ? "" : "hidden"; });
+    $("switchBtn").className = view === "vScore" ? "hbtn" : "hbtn hidden";
+  }
+
+  function post(body){
+    body.pin = pin;
+    return fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function(r){ return r.json(); });
+  }
+
+  // ---------- PIN ----------
+  $("pinBtn").onclick = function(){
+    var v = $("pin").value.replace(/\D/g, "");
+    if(v.length !== 4){ $("pinErr").textContent = "Enter all 4 digits"; return; }
+    pin = v;
+    post({ action: "CHECK_PIN" }).then(function(r){
+      if(r.ok){ store("pc_pin", pin); $("pinErr").textContent = ""; route(); }
+      else { pin = null; store("pc_pin", null);
+        $("pinErr").textContent = r.error === "WRONG_PIN" ? "Wrong PIN. Check the host phone and try again." : (r.error || "Couldn't verify"); }
+    }).catch(function(){ $("pinErr").textContent = "Can't reach the host phone. Same Wi-Fi or hotspot?"; });
+  };
+  $("pin").addEventListener("keyup", function(e){ if(e.key === "Enter") $("pinBtn").click(); });
+  $("switchBtn").onclick = function(){ courtId = null; store("pc_court", null); route(); };
+
+  // ---------- Views ----------
+  function renderCourts(){
+    var list = (state && state.courts) || [];
+    $("courtList").innerHTML = list.length ? list.map(function(c){
+      var st = c.status || "EMPTY";
+      return '<button class="courtbtn" data-id="' + c.id + '"><span class="n">' + esc(c.name) + '</span>' +
+        (c.scoreCall ? '<span class="muted">' + esc(c.scoreCall) + '</span>' : '') +
+        '<span class="badge b-' + st + '">' + st.replace("_"," ") + '</span></button>';
+    }).join("") : '<div class="card muted" style="margin-top:12px">No courts yet. Add one on the host phone.</div>';
+    Array.prototype.forEach.call(document.querySelectorAll(".courtbtn"), function(b){
+      b.onclick = function(){ courtId = Number(b.getAttribute("data-id")); store("pc_court", String(courtId)); route(); };
+    });
+  }
+
+  function currentCourt(){
+    if(!state || courtId == null) return null;
+    for(var i = 0; i < state.courts.length; i++) if(state.courts[i].id === courtId) return state.courts[i];
+    return null;
+  }
+
+  function cell(name, side, serving){
+    return '<div class="cell' + (serving ? ' srv' : '') + '"><span class="sd">' + side.toUpperCase() + '</span>' +
+      (name ? esc(name) : '<span style="color:var(--muted)">—</span>') + '</div>';
+  }
+  function half(team, color, label, facingDown){
+    // Bottom team faces up: their right = screen right. Top team faces down: their right = screen left.
+    var r = cell(team.right, "right", team.serveFrom === "right");
+    var l = cell(team.left, "left", team.serveFrom === "left");
+    var cells = facingDown ? (r + '<div class="cline"></div>' + l) : (l + '<div class="cline"></div>' + r);
+    var name = '<div class="tname" style="color:' + color + '">' + label + ' · ' + team.score + '</div>';
+    return facingDown ? (name + '<div class="half">' + cells + '</div><div class="kitchen">KITCHEN</div>')
+                      : ('<div class="kitchen">KITCHEN</div><div class="half">' + cells + '</div>' + name);
+  }
+
+  function renderScore(){
+    var c = currentCourt();
+    if(!c){ courtId = null; store("pc_court", null); route(); return; }
+    $("title").innerHTML = esc(c.name) + ' <span>· Scorer</span>';
+    var h = "";
+    var st = c.status;
+
+    if(st === "EMPTY"){
+      h += '<div class="card"><h2>' + esc(c.name) + ' is empty</h2><div class="muted">Load the next players from the queue.</div>' +
+        '<div class="seg"><button id="fD" class="' + (doublesChoice ? "on" : "") + '">Doubles</button>' +
+        '<button id="fS" class="' + (doublesChoice ? "" : "on") + '">Singles</button></div>' +
+        '<button class="big b-point" id="sendBtn"><div class="t">SEND NEXT UP</div><div class="s">' +
+        (state.waiting || 0) + ' ready in queue</div></button></div>';
+      $("scoreArea").innerHTML = h;
+      $("fD").onclick = function(){ doublesChoice = true; renderScore(); };
+      $("fS").onclick = function(){ doublesChoice = false; renderScore(); };
+      $("sendBtn").onclick = function(){ act({ action: "SEND_NEXT", doubles: doublesChoice }); };
+      return;
+    }
+
+    var gp = !!c.gamePoint && st !== "FINISHED";
+    h += '<div class="scorebox' + (gp ? ' gp' : '') + '"><div class="lbl">' +
+      (c.doubles ? "SERVING · RECEIVING · SERVER" : "SERVING · RECEIVING") + '</div>' +
+      '<div class="call">' + esc(c.scoreCall) + '</div>';
+    if(st === "FINISHED") h += '<span class="gpill" style="background:var(--sky)">FINISHED</span>';
+    else if(gp) h += '<span class="gpill">GAME POINT · TEAM ' + esc(c.gamePoint) + '</span>';
+    else if(c.serverName) h += '<div class="srv">' + esc(c.serverName) + ' serving from the ' + esc(c.serverSide || "") +
+      (c.serverNumber ? ' · Server ' + c.serverNumber : '') + '</div>';
+    h += '</div>';
+
+    h += '<div class="banner" id="midBanner">Midpoint reached (' + esc(c.midpointScore) + '). Time to switch ends?</div>';
+
+    h += '<div class="teams">' +
+      '<div class="team' + (c.teamA.serving ? ' serving' : '') + '"><div class="tl" style="color:' + VOLT + '">TEAM A' +
+      (c.winner === "A" ? ' · WIN' : '') + '</div><div class="ts">' + c.teamA.score + '</div><div class="tn">' + esc(c.teamA.names.join(" & ")) + '</div></div>' +
+      '<div class="team' + (c.teamB.serving ? ' serving' : '') + '"><div class="tl" style="color:' + SKY + '">TEAM B' +
+      (c.winner === "B" ? ' · WIN' : '') + '</div><div class="ts">' + c.teamB.score + '</div><div class="tn">' + esc(c.teamB.names.join(" & ")) + '</div></div></div>';
+
+    if(st === "FINISHED"){
+      var rots = state.rotations || [], def = state.defaultRotation;
+      h += '<div class="card" style="margin-top:12px"><div class="lbl">WHAT\'S NEXT?</div>';
+      rots.slice().sort(function(a, b){ return (b.id === def) - (a.id === def); }).forEach(function(r){
+        h += '<button class="rot' + (r.id === def ? ' def' : '') + '" data-mode="' + r.id + '"><div class="t">' +
+          esc(r.label) + (r.id === def ? ' · DEFAULT' : '') + '</div><div class="s">' + esc(r.description) + '</div></button>';
+      });
+      h += '</div>';
+      h += '<div class="row"><button class="tile" id="undoBtn"' + (c.canUndo ? '' : ' disabled') + '>↶ Undo last rally</button></div>';
+    } else {
+      var serving = c.teamA.serving ? "Team A" : "Team B";
+      var receiving = c.teamA.serving ? "Team B" : "Team A";
+      var second = c.doubles && c.serverNumber === 1;
+      h += '<button class="big b-point" id="pointBtn"><div class="t">POINT · ' + serving + '</div><div class="s">Serving team won the rally</div></button>';
+      h += '<button class="big b-fault" id="faultBtn"><div class="t">' + (second ? "FAULT · 2ND SERVER" : "SIDE OUT") +
+        '</div><div class="s">Receiving team won the rally' + (second ? " · partner serves" : " · serve to " + receiving) + '</div></button>';
+      h += '<div class="row"><button class="tile" id="undoBtn"' + (c.canUndo ? '' : ' disabled') + '>↶ Undo</button>' +
+        '<button class="tile" id="redoBtn"' + (c.canRedo ? '' : ' disabled') + '>↷ Redo</button></div>';
+    }
+
+    var top = c.endsSwapped ? c.teamA : c.teamB, bottom = c.endsSwapped ? c.teamB : c.teamA;
+    var topLbl = c.endsSwapped ? "TEAM A" : "TEAM B", botLbl = c.endsSwapped ? "TEAM B" : "TEAM A";
+    var topCol = c.endsSwapped ? VOLT : SKY, botCol = c.endsSwapped ? SKY : VOLT;
+    h += '<div class="court">' + half(top, topCol, topLbl, true) + '<div class="net"></div>' + half(bottom, botCol, botLbl, false) + '</div>';
+    if(st !== "FINISHED"){
+      h += '<div class="row">' +
+        '<button class="tile" id="sidesA"' + (c.doubles ? '' : ' disabled') + '>Team A<br>L ⇄ R</button>' +
+        '<button class="tile" id="sidesB"' + (c.doubles ? '' : ' disabled') + '>Team B<br>L ⇄ R</button>' +
+        '<button class="tile" id="endsBtn">Switch<br>Ends</button></div>';
+    }
+    h += '<div class="small" style="text-align:center;margin-top:16px">Substitutions and player swaps are done on the host phone.</div>';
+
+    $("scoreArea").innerHTML = h;
+    if(midpointShown[courtId] === "show") $("midBanner").className = "banner show";
+
+    function bind(id, body){ var b = $(id); if(b) b.onclick = function(){ act(body); }; }
+    bind("pointBtn", { action: "POINT" });
+    bind("faultBtn", { action: "FAULT" });
+    bind("undoBtn", { action: "UNDO" });
+    bind("redoBtn", { action: "REDO" });
+    bind("sidesA", { action: "SIDES", team: "A" });
+    bind("sidesB", { action: "SIDES", team: "B" });
+    bind("endsBtn", { action: "ENDS" });
+    Array.prototype.forEach.call(document.querySelectorAll(".rot"), function(b){
+      b.onclick = function(){ act({ action: "ROTATE", mode: b.getAttribute("data-mode") }); };
+    });
+    setBusy(busy);
+  }
+
+  function setBusy(b){
+    busy = b;
+    Array.prototype.forEach.call(document.querySelectorAll("#scoreArea button"), function(el){
+      if(el.hasAttribute("disabled") && !el.dataset.busy) return;
+      if(b){ el.dataset.busy = "1"; el.setAttribute("disabled", ""); }
+      else if(el.dataset.busy){ delete el.dataset.busy; el.removeAttribute("disabled"); }
+    });
+  }
+
+  function act(body){
+    if(busy) return;
+    body.courtId = courtId;
+    setBusy(true);
+    buzz(body.action === "POINT" ? 40 : 25);
+    post(body).then(function(r){
+      if(!r.ok){
+        if(r.error === "WRONG_PIN"){ pin = null; store("pc_pin", null); toast("PIN changed on the host. Enter the new PIN."); route(); return; }
+        toast(r.error || "Couldn't apply");
+      } else {
+        var ev = r.events || [];
+        if(ev.indexOf("GAME_OVER") >= 0){ buzz([80,60,80,60,250]); toast("Game over!"); }
+        else if(ev.indexOf("SIDE_OUT") >= 0) toast("Side out");
+        else if(ev.indexOf("SECOND_SERVER") >= 0) toast("Second server");
+        if(ev.indexOf("MIDPOINT") >= 0) midpointShown[courtId] = "show";
+        if(body.action === "ENDS") midpointShown[courtId] = "done";
+      }
+    }).catch(function(){ toast("Can't reach the host phone"); })
+    .then(function(){ setBusy(false); return refresh(); });
+  }
+
+  // ---------- Data ----------
+  function setOnline(ok){
+    $("dot").className = ok ? "dot" : "dot off";
+    $("stat").textContent = ok ? "LIVE" : "OFFLINE";
+  }
+
+  function route(){
+    if(!pin){ show("vPin"); $("title").innerHTML = 'Pickle<span>Court</span> Scorer'; return; }
+    if(courtId == null){ show("vCourts"); $("title").innerHTML = 'Pickle<span>Court</span> Scorer'; renderCourts(); return; }
+    show("vScore"); if(state) renderScore();
+  }
+
+  function refresh(){
+    return fetch("/api/state", { cache: "no-store" })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        fails = 0; setOnline(true);
+        var changed = !state || JSON.stringify(d.courts) !== JSON.stringify(state.courts) || d.waiting !== state.waiting;
+        state = d;
+        if(changed && !busy) route();
+      })
+      .catch(function(){ fails++; if(fails >= 2) setOnline(false); });
+  }
+
+  function loop(){ refresh().then(function(){ setTimeout(loop, 1000); }); }
+
+  pin = load("pc_pin");
+  var saved = load("pc_court"); courtId = saved ? Number(saved) : null;
+  route();
+  loop();
+</script>
+</body>
+</html>
