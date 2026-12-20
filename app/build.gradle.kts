@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,7 +23,7 @@ android {
 
     // Permanent signing key so every new build installs as an UPDATE over the old app.
     val keystore = rootProject.file("app/signing/picklecourt.jks")
-    val signingProps = java.util.Properties().apply {
+    val signingProps = Properties().apply {
         val f = rootProject.file("app/signing/signing.properties")
         if (f.exists()) f.inputStream().use { load(it) }
     }
