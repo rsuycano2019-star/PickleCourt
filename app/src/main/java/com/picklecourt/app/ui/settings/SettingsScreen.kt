@@ -1,5 +1,7 @@
 package com.picklecourt.app.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -7,27 +9,45 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.picklecourt.app.data.repository.BackupData
 import com.picklecourt.app.engine.RotationMode
 import com.picklecourt.app.ui.components.*
+import com.picklecourt.app.ui.live.LiveShareSheet
 import com.picklecourt.app.ui.theme.*
+import com.picklecourt.app.util.HistoryExport
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
     val app = rememberPickleApp()
-    val vm: SettingsViewModel = viewModel { SettingsViewModel(app.repository, app.haptics) }
+    val vm: SettingsViewModel = viewModel {
+        SettingsViewModel(app.repository, app.haptics, app.backup, app)
+    }
     val s by vm.settings.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val pendingImport by vm.pendingImport.collectAsStateWithLifecycle()
+    var showLive by remember { mutableStateOf(false) }
+    val sharing by app.liveServer.running.collectAsStateWithLifecycle()
+
+    val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.readBackup(uri)
+    }
 
     var confirmHistory by remember { mutableStateOf(false) }
     var confirmQueue by remember { mutableStateOf(false) }
@@ -41,9 +61,26 @@ fun SettingsScreen() {
         }
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        vm.events.collect { e ->
+            val uri = e.uri
+            val result = snackbar.showSnackbar(
+                message = e.message,
+                actionLabel = if (uri != null) "Share" else null,
+                withDismissAction = uri == null,
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed && uri != null) {
+                HistoryExport.share(context, uri, e.mime)
+            }
+        }
+    }
+
     Scaffold(
         containerColor = Charcoal,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
@@ -168,6 +205,27 @@ fun SettingsScreen() {
                 shape = MaterialTheme.shapes.medium
             ) { Text("Test vibration") }
 
+            SectionLabel("Share & backup")
+            if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Volt, trackColor = Slate)
+            ActionRow(
+                icon = Icons.Filled.Wifi,
+                tint = if (sharing) Emerald else Volt,
+                title = if (sharing) "Live scoreboard · ON" else "Live scoreboard",
+                subtitle = "Let others on the same Wi-Fi or your hotspot watch courts and the queue in their browser"
+            ) { showLive = true }
+            ActionRow(
+                icon = Icons.Filled.Backup,
+                tint = Volt,
+                title = "Back up & share data",
+                subtitle = "Save everything to one file, then send it by Quick Share, Bluetooth or chat"
+            ) { vm.exportBackup() }
+            ActionRow(
+                icon = Icons.Filled.FileOpen,
+                tint = Sky,
+                title = "Import backup",
+                subtitle = "Open a PickleCourt backup file from another phone"
+            ) { pickBackup.launch("*/*") }
+
             SectionLabel("Data")
             DangerRow(Icons.Filled.Groups, "Clear queue", "Move everyone waiting back to the roster") { confirmQueue = true }
             DangerRow(Icons.Filled.History, "Clear match history", "Delete all matches and win/loss records") { confirmHistory = true }
@@ -180,7 +238,7 @@ fun SettingsScreen() {
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Works 100% offline. All players, courts, live matches and history are stored on this device only.",
+                    "Works without internet. All data is stored on this phone. The live scoreboard only shares over your local Wi-Fi or hotspot, never the internet.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -189,6 +247,17 @@ fun SettingsScreen() {
         }
     }
 
+    if (showLive) {
+        LiveShareSheet(onDismiss = { showLive = false })
+    }
+    pendingImport?.let { data ->
+        ImportBackupDialog(
+            data = data,
+            onReplace = { vm.applyImport(replace = true) },
+            onMerge = { vm.applyImport(replace = false) },
+            onDismiss = { vm.cancelImport() }
+        )
+    }
     if (confirmQueue) {
         ConfirmDialog(
             title = "Clear the queue?",
@@ -209,6 +278,102 @@ fun SettingsScreen() {
             onDismiss = { confirmHistory = false }
         )
     }
+}
+
+@Composable
+private fun ActionRow(
+    icon: ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = SurfaceElevated,
+        border = BorderStroke(1.dp, OutlineSoft),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = tint)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TextMuted)
+        }
+    }
+}
+
+@Composable
+private fun ImportBackupDialog(
+    data: BackupData,
+    onReplace: () -> Unit,
+    onMerge: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var confirmReplace by remember { mutableStateOf(false) }
+    val date = remember(data.exportedAt) {
+        SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(data.exportedAt))
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceElevated,
+        icon = { Icon(Icons.Filled.FileOpen, null, tint = Sky) },
+        title = { Text(if (confirmReplace) "Replace everything?" else "Import backup") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (confirmReplace) {
+                    Text(
+                        "All players, courts, queue, live matches, history and settings on THIS phone will be replaced by the backup. This can't be undone.",
+                        color = TextSecondary
+                    )
+                } else {
+                    Text("Backup from $date", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "${data.players.size} players · ${data.courts.size} courts · ${data.queue.size} in queue · " +
+                            "${data.activeMatches.size} live matches · ${data.history.size} matches in history",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    Button(
+                        onClick = onMerge,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.buttonColors(containerColor = Volt, contentColor = Charcoal)
+                    ) { Text("Merge players & history") }
+                    Text(
+                        "Adds players you don't have yet (matched by name) and matches not already in history. Keeps your courts, queue and live matches.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                    OutlinedButton(
+                        onClick = { confirmReplace = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(1.dp, Danger)
+                    ) { Text("Replace all my data", color = Danger) }
+                    Text(
+                        "Makes this phone an exact copy of the backup, including courts, queue and live matches.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (confirmReplace) {
+                TextButton(onClick = onReplace) { Text("Replace", color = Danger) }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+        dismissButton = if (confirmReplace) {
+            { TextButton(onClick = { confirmReplace = false }) { Text("Back") } }
+        } else null
+    )
 }
 
 @Composable

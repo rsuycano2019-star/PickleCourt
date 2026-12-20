@@ -29,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun activeMatchDao(): ActiveMatchDao
     abstract fun historyDao(): HistoryDao
     abstract fun settingsDao(): SettingsDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         @Volatile

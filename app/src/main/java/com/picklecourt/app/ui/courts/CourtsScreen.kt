@@ -22,6 +22,7 @@ import com.picklecourt.app.engine.CourtStatus
 import com.picklecourt.app.engine.MatchState
 import com.picklecourt.app.engine.Team
 import com.picklecourt.app.ui.components.*
+import com.picklecourt.app.ui.live.LiveShareSheet
 import com.picklecourt.app.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +46,8 @@ fun CourtsScreen(onOpenCourt: (Long) -> Unit) {
     var customTarget by remember { mutableStateOf<Pair<CourtEntity, Boolean>?>(null) }
 
     val liveCount = courts.count { it.session != null }
+    var showLive by remember { mutableStateOf(false) }
+    val sharing by app.liveServer.running.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = Charcoal,
@@ -62,6 +65,26 @@ fun CourtsScreen(onOpenCourt: (Long) -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
+                    }
+                },
+                actions = {
+                    if (sharing) {
+                        FilledTonalButton(
+                            onClick = { showLive = true },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = Emerald.copy(alpha = 0.18f),
+                                contentColor = Emerald
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Filled.Wifi, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("LIVE")
+                        }
+                    } else {
+                        IconButton(onClick = { showLive = true }) {
+                            Icon(Icons.Filled.Wifi, contentDescription = "Share live scoreboard")
+                        }
                     }
                 }
             )
@@ -106,6 +129,9 @@ fun CourtsScreen(onOpenCourt: (Long) -> Unit) {
         }
     }
 
+    if (showLive) {
+        LiveShareSheet(onDismiss = { showLive = false })
+    }
     if (showAdd) {
         TextInputDialog(
             title = "New Court",

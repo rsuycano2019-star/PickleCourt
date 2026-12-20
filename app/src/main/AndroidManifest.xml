@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Local-network live scoreboard (same Wi-Fi / hotspot only) -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".PickleCourtApp"
