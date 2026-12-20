@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.picklecourt.app.ui.about.FeaturesScreen
 import com.picklecourt.app.ui.courts.CourtsScreen
 import com.picklecourt.app.ui.history.HistoryScreen
 import com.picklecourt.app.ui.queue.QueueScreen
@@ -89,7 +90,8 @@ fun AppNav() {
             }
             composable(Tab.QUEUE.route) { QueueScreen() }
             composable(Tab.HISTORY.route) { HistoryScreen() }
-            composable(Tab.SETTINGS.route) { SettingsScreen() }
+            composable(Tab.SETTINGS.route) { SettingsScreen(onOpenFeatures = { nav.navigate("features") }) }
+            composable("features") { FeaturesScreen(onBack = { nav.popBackStack() }) }
             composable(
                 route = SCORE_ROUTE,
                 arguments = listOf(navArgument("courtId") { type = NavType.LongType })

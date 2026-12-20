@@ -34,7 +34,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onOpenFeatures: () -> Unit = {}) {
     val app = rememberPickleApp()
     val vm: SettingsViewModel = viewModel {
         SettingsViewModel(app.repository, app.haptics, app.backup, app)
@@ -231,6 +231,12 @@ fun SettingsScreen() {
             DangerRow(Icons.Filled.History, "Clear match history", "Delete all matches and win/loss records") { confirmHistory = true }
 
             SectionLabel("About")
+            ActionRow(
+                icon = Icons.Filled.Info,
+                tint = Volt,
+                title = "What PickleCourt can do",
+                subtitle = "Full list of features with descriptions"
+            ) { onOpenFeatures() }
             SettingsCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("PickleCourt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
