@@ -259,6 +259,45 @@ class PickleRepository(private val db: AppDatabase) {
         }
     }
 
+    /**
+     * Randomly reorders the queue. Paired players move together and stay side by side.
+     * Returns the order from before the shuffle so it can be undone.
+     */
+    suspend fun shuffleQueue(): List<Long> = db.withTransaction {
+        val entries = queueDao.getAll()
+        val before = entries.map { it.playerId }
+        val units = mutableListOf<List<Long>>()
+        val seenTags = mutableSetOf<String>()
+        entries.forEach { e ->
+            val tag = e.groupTag
+            if (tag == null) {
+                units += listOf(e.playerId)
+            } else if (seenTags.add(tag)) {
+                units += entries.filter { it.groupTag == tag }.map { it.playerId }
+            }
+        }
+        if (units.size > 1) {
+            var shuffled = units.shuffled()
+            var tries = 0
+            while (shuffled == units && tries < 5) {
+                shuffled = units.shuffled()
+                tries++
+            }
+            writeQueueOrder(shuffled.flatten())
+        }
+        before
+    }
+
+    /** Puts the queue back in a saved order. Anyone added since keeps their place at the end. */
+    suspend fun restoreQueueOrder(order: List<Long>) {
+        db.withTransaction {
+            val current = queueIds()
+            val currentSet = current.toSet()
+            val orderSet = order.toSet()
+            writeQueueOrder(order.filter { it in currentSet } + current.filter { it !in orderSet })
+        }
+    }
+
     suspend fun clearQueue() = queueDao.clear()
 
     private suspend fun queueCandidates(): List<QueueCandidate> =

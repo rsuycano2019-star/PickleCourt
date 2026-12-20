@@ -55,6 +55,17 @@ fun QueueScreen() {
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        vm.shuffled.collect { before ->
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message = "Queue shuffled",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) vm.restoreQueueOrder(before)
+        }
+    }
 
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<PlayerEntity?>(null) }
@@ -144,7 +155,24 @@ fun QueueScreen() {
             }
 
             if (ui.queue.isNotEmpty()) {
-                item(key = "h-queue") { SectionLabel("Waiting (${ui.fullQueueSize})") }
+                item(key = "h-queue") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionLabel("Waiting (${ui.fullQueueSize})", modifier = Modifier.weight(1f))
+                        FilledTonalButton(
+                            onClick = { vm.shuffleQueue() },
+                            enabled = ui.fullQueueSize >= 2,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = VoltDim,
+                                contentColor = Volt
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Icon(Icons.Filled.Shuffle, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Shuffle")
+                        }
+                    }
+                }
                 items(ui.queue, key = { "q-${it.player.id}" }) { qp ->
                     val index = ui.queueIndex[qp.player.id] ?: 0
                     QueueRow(

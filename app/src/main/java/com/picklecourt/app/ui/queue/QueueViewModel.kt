@@ -223,6 +223,25 @@ class QueueViewModel(
         viewModelScope.launch { repo.unpair(id) }
     }
 
+    private val _shuffled = MutableSharedFlow<List<Long>>(extraBufferCapacity = 2)
+    /** Emits the pre-shuffle order after each shuffle, for the Undo action. */
+    val shuffled: SharedFlow<List<Long>> = _shuffled.asSharedFlow()
+
+    fun shuffleQueue() {
+        viewModelScope.launch {
+            if (ui.value.fullQueueSize < 2) {
+                _messages.emit("Need at least 2 players in the queue to shuffle")
+                return@launch
+            }
+            val before = repo.shuffleQueue()
+            _shuffled.emit(before)
+        }
+    }
+
+    fun restoreQueueOrder(order: List<Long>) {
+        viewModelScope.launch { repo.restoreQueueOrder(order) }
+    }
+
     fun clearQueue() {
         viewModelScope.launch { repo.clearQueue() }
     }
