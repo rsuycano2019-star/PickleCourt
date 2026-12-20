@@ -9,6 +9,7 @@ import com.picklecourt.app.data.db.MatchHistoryEntity
 import com.picklecourt.app.data.db.PlayerEntity
 import com.picklecourt.app.data.repository.PickleRepository
 import com.picklecourt.app.data.repository.PlayerRecord
+import com.picklecourt.app.data.repository.playerIds
 import com.picklecourt.app.util.HistoryExport
 import com.picklecourt.app.util.LeaderLine
 import com.picklecourt.app.util.SaveTarget
@@ -62,19 +63,26 @@ class HistoryViewModel(
         if (_busy.value) return
         viewModelScope.launch {
             val list = repo.history.first()
-            if (list.isEmpty()) {
-                _events.emit(ExportEvent("No matches to export yet"))
+            val players = playerLines()
+            if (list.isEmpty() && players.isEmpty()) {
+                _events.emit(ExportEvent("Nothing to export yet"))
                 return@launch
             }
             _busy.value = true
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val csv = HistoryExport.buildCsv(list)
+                    val csv = HistoryExport.buildCsv(list, players)
                     HistoryExport.save(appContext, HistoryExport.csvFileName(), "text/csv", SaveTarget.DOWNLOADS) {
                         it.write(csv.toByteArray(Charsets.UTF_8))
                     }
                 }
-                _events.emit(ExportEvent("CSV saved to ${result.location}", result.uri, "text/csv"))
+                _events.emit(
+                    ExportEvent(
+                        "CSV saved to ${result.location} (${players.size} players, ${list.size} matches)",
+                        result.uri,
+                        "text/csv"
+                    )
+                )
             } catch (e: Exception) {
                 _events.emit(ExportEvent("CSV export failed: ${e.message ?: "unknown error"}"))
             } finally {
@@ -87,21 +95,13 @@ class HistoryViewModel(
         if (_busy.value) return
         viewModelScope.launch {
             val list = repo.history.first()
-            if (list.isEmpty()) {
-                _events.emit(ExportEvent("No matches to export yet"))
+            val leaders = playerLines()
+            if (list.isEmpty() && leaders.isEmpty()) {
+                _events.emit(ExportEvent("Nothing to export yet"))
                 return@launch
             }
             _busy.value = true
             try {
-                val leaders = sortLeaders(repo.players.first(), repo.playerRecords.first()).map {
-                    LeaderLine(
-                        name = it.player.name,
-                        color = it.player.colorArgb.toInt(),
-                        wins = it.record.wins,
-                        losses = it.record.losses,
-                        winPct = it.record.winPct
-                    )
-                }
                 val result = withContext(Dispatchers.Default) {
                     val bmp = HistoryExport.renderImage(list, leaders)
                     try {
@@ -122,6 +122,43 @@ class HistoryViewModel(
             } finally {
                 _busy.value = false
             }
+        }
+    }
+
+    /** Every player, ranked, with where they are right now (queue position, court, sitting out...). */
+    private suspend fun playerLines(): List<LeaderLine> {
+        val players = repo.players.first()
+        val records = repo.playerRecords.first()
+        val queue = repo.queue.first()
+        val matches = repo.activeMatches.first()
+        val courtNames = repo.courts.first().associate { it.id to it.name }
+
+        val onCourt = mutableMapOf<Long, String>()
+        matches.forEach { m ->
+            m.session.state.playerIds().forEach { onCourt[it] = courtNames[m.courtId] ?: "Court" }
+        }
+        val queueStatus = mutableMapOf<Long, String>()
+        var pos = 0
+        queue.forEach { q ->
+            queueStatus[q.player.id] = if (q.entry.isPaused) "Sitting out" else "In queue #${++pos}"
+        }
+
+        return sortLeaders(players, records).map { row ->
+            val p = row.player
+            LeaderLine(
+                name = p.name,
+                color = p.colorArgb.toInt(),
+                wins = row.record.wins,
+                losses = row.record.losses,
+                winPct = row.record.winPct,
+                skill = p.skillRating,
+                status = when {
+                    onCourt.containsKey(p.id) -> "On court · ${onCourt[p.id]}"
+                    queueStatus.containsKey(p.id) -> queueStatus.getValue(p.id)
+                    p.isResting -> "Resting"
+                    else -> "Roster"
+                }
+            )
         }
     }
 

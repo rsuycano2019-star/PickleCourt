@@ -28,8 +28,13 @@ data class LeaderLine(
     val color: Int,
     val wins: Int,
     val losses: Int,
-    val winPct: Int
-)
+    val winPct: Int,
+    val skill: Double = 3.0,
+    /** e.g. "In queue #3", "Sitting out", "On court · Court 1", "Resting", "Roster" */
+    val status: String = ""
+) {
+    val games: Int get() = wins + losses
+}
 
 enum class SaveTarget { DOWNLOADS, PICTURES }
 
@@ -40,6 +45,9 @@ object HistoryExport {
     /** Most recent matches drawn in the image (keeps the bitmap a safe size). The CSV has all of them. */
     const val MAX_IMAGE_MATCHES = 40
 
+    /** Safety cap for players drawn in the image. The CSV always has every player. */
+    const val MAX_IMAGE_PLAYERS = 300
+
     private fun stamp(): String = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(Date())
 
     fun csvFileName(): String = "PickleCourt_History_${stamp()}.csv"
@@ -47,9 +55,34 @@ object HistoryExport {
 
     // ---------------------------------------------------------------- CSV
 
-    fun buildCsv(matches: List<MatchHistoryEntity>): String {
+    fun buildCsv(matches: List<MatchHistoryEntity>, players: List<LeaderLine>): String {
         val sb = StringBuilder()
         sb.append('\uFEFF') // UTF-8 BOM so Excel shows names correctly
+
+        // ---- Section 1: every player
+        sb.append(cell("PLAYERS (${players.size})")).append("\r\n")
+        sb.append(
+            listOf("Rank", "Player", "Skill", "Status", "Games", "Wins", "Losses", "Win %")
+                .joinToString(",") { cell(it) }
+        ).append("\r\n")
+        players.forEachIndexed { i, p ->
+            sb.append(
+                listOf(
+                    (i + 1).toString(),
+                    p.name,
+                    String.format(Locale.US, "%.2f", p.skill),
+                    p.status,
+                    p.games.toString(),
+                    p.wins.toString(),
+                    p.losses.toString(),
+                    if (p.games == 0) "" else p.winPct.toString()
+                ).joinToString(",") { cell(it) }
+            ).append("\r\n")
+        }
+        sb.append("\r\n")
+
+        // ---- Section 2: every match
+        sb.append(cell("MATCHES (${matches.size})")).append("\r\n")
         val header = listOf(
             "Match", "Date", "Time", "Court", "Format",
             "Team A", "Team B", "Score A", "Score B",
@@ -132,10 +165,10 @@ object HistoryExport {
         val right = w - pad
 
         val shown = matches.sortedByDescending { it.endedAt }.take(MAX_IMAGE_MATCHES)
-        val topLeaders = leaders.filter { it.wins + it.losses > 0 }.take(10)
+        val topLeaders = leaders.take(MAX_IMAGE_PLAYERS)
 
         val headerH = 230f
-        val rowH = 68f
+        val rowH = 84f
         val leaderH = if (topLeaders.isEmpty()) 0f else 70f + topLeaders.size * rowH + 30f
         val cardH = 220f
         val gap = 18f
@@ -167,29 +200,40 @@ object HistoryExport {
 
         // ---- Leaderboard
         if (topLeaders.isNotEmpty()) {
-            c.drawText("LEADERBOARD", pad, y + 36f, text(GRAY, 26f, bold = true))
+            val more = if (leaders.size > topLeaders.size) " · FIRST ${topLeaders.size} (ALL IN CSV)" else ""
+            c.drawText("PLAYERS (${leaders.size})$more", pad, y + 36f, text(GRAY, 26f, bold = true))
             y += 70f
             topLeaders.forEachIndexed { i, l ->
                 c.drawRoundRect(RectF(pad, y, right, y + rowH - 8f), 18f, 18f, fill(SURFACE))
                 val mid = y + (rowH - 8f) / 2f
-                val rankColor = when (i) {
-                    0 -> AMBER
-                    1 -> 0xFFCBD5E1.toInt()
-                    2 -> 0xFFD08B5B.toInt()
-                    else -> MUTED
+                val rankColor = when {
+                    l.games == 0 -> MUTED
+                    i == 0 -> AMBER
+                    i == 1 -> 0xFFCBD5E1.toInt()
+                    i == 2 -> 0xFFD08B5B.toInt()
+                    else -> GRAY
                 }
                 c.drawText("${i + 1}", pad + 40f, mid + 11f, text(rankColor, 32f, bold = true, align = Paint.Align.CENTER))
                 c.drawCircle(pad + 96f, mid, 13f, fill(l.color))
                 val nameP = text(WHITE, 30f, bold = true)
-                c.drawText(fit(l.name, nameP, 500f), pad + 124f, mid + 10f, nameP)
+                c.drawText(fit(l.name, nameP, 470f), pad + 124f, mid - 2f, nameP)
+                val statusColor = when {
+                    l.status.startsWith("In queue") -> VOLT
+                    l.status.startsWith("On court") -> EMERALD
+                    l.status.startsWith("Sitting") -> AMBER
+                    else -> MUTED
+                }
+                val subP = text(statusColor, 22f)
+                val sub = String.format(Locale.US, "★ %.2f", l.skill) + (if (l.status.isNotEmpty()) " · ${l.status}" else "")
+                c.drawText(fit(sub, subP, 470f), pad + 124f, mid + 28f, subP)
                 c.drawText(
-                    "${l.wins}W – ${l.losses}L",
-                    right - 170f, mid + 10f, text(WHITE, 28f, align = Paint.Align.RIGHT)
+                    if (l.games == 0) "No games" else "${l.wins}W – ${l.losses}L",
+                    right - 170f, mid + 10f, text(if (l.games == 0) MUTED else WHITE, 28f, align = Paint.Align.RIGHT)
                 )
                 c.drawText(
-                    "${l.winPct}%",
+                    if (l.games == 0) "—" else "${l.winPct}%",
                     right - 24f, mid + 10f,
-                    text(if (l.winPct >= 50) EMERALD else GRAY, 28f, bold = true, align = Paint.Align.RIGHT)
+                    text(if (l.games > 0 && l.winPct >= 50) EMERALD else GRAY, 28f, bold = true, align = Paint.Align.RIGHT)
                 )
                 y += rowH
             }

@@ -77,7 +77,7 @@ fun HistoryScreen() {
                 },
                 actions = {
                     Box {
-                        IconButton(onClick = { exportMenu = true }, enabled = matches.isNotEmpty() && !busy) {
+                        IconButton(onClick = { exportMenu = true }, enabled = (matches.isNotEmpty() || leaders.isNotEmpty()) && !busy) {
                             Icon(Icons.Filled.Download, contentDescription = "Download history")
                         }
                         DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
@@ -85,7 +85,7 @@ fun HistoryScreen() {
                                 text = {
                                     Column {
                                         Text("Save as image")
-                                        Text("PNG · saved to Pictures", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text("All players + recent matches · PNG", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Filled.Image, null, tint = Volt) },
@@ -95,7 +95,7 @@ fun HistoryScreen() {
                                 text = {
                                     Column {
                                         Text("Export as CSV")
-                                        Text("Excel / Sheets · saved to Downloads", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                        Text("All players + all matches · Excel / Sheets", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                     }
                                 },
                                 leadingIcon = { Icon(Icons.Filled.TableChart, null, tint = Sky) },
