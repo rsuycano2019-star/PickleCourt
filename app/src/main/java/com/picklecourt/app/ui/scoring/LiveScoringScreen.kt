@@ -47,6 +47,7 @@ fun LiveScoringScreen(courtId: Long, onBack: () -> Unit) {
     val courtName by vm.courtName.collectAsStateWithLifecycle()
     val alert by vm.alert.collectAsStateWithLifecycle()
     val candidates by vm.subCandidates.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     var left by remember { mutableStateOf(false) }
     LaunchedEffect(closed) {
@@ -150,7 +151,11 @@ fun LiveScoringScreen(courtId: Long, onBack: () -> Unit) {
                 }
 
                 if (s.isFinished) {
-                    FinishedPanel(s, onRotate = { vm.completeMatch(it) })
+                    FinishedPanel(
+                        s,
+                        defaultMode = RotationMode.fromName(settings.defaultRotation),
+                        onRotate = { vm.completeMatch(it) }
+                    )
                 } else {
                     RallyControls(
                         s,
@@ -392,7 +397,7 @@ private fun RallyControls(s: MatchState, onPoint: () -> Unit, onFault: () -> Uni
 }
 
 @Composable
-private fun FinishedPanel(s: MatchState, onRotate: (RotationMode) -> Unit) {
+private fun FinishedPanel(s: MatchState, defaultMode: RotationMode, onRotate: (RotationMode) -> Unit) {
     val winner = s.winner
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -420,36 +425,70 @@ private fun FinishedPanel(s: MatchState, onRotate: (RotationMode) -> Unit) {
             }
             HorizontalDivider(color = OutlineSoft)
             Text("WHAT'S NEXT?", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-            RotationMode.entries.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { mode ->
-                        val highlight = mode == RotationMode.WINNERS_STAY
-                        Surface(
-                            onClick = { onRotate(mode) },
-                            shape = MaterialTheme.shapes.medium,
-                            color = if (highlight) Volt else SurfaceElevated,
-                            border = BorderStroke(1.dp, if (highlight) Volt else OutlineSoft),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 96.dp)
-                        ) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(
-                                    mode.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (highlight) Charcoal else TextPrimary
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    mode.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (highlight) Charcoal.copy(alpha = 0.75f) else TextSecondary
-                                )
-                            }
+
+            // Default choice: big, one tap.
+            Surface(
+                onClick = { onRotate(defaultMode) },
+                shape = MaterialTheme.shapes.large,
+                color = Volt,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 88.dp)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = Charcoal, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                defaultMode.label.uppercase(),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Charcoal
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("DEFAULT", style = MaterialTheme.typography.labelSmall, color = Charcoal.copy(alpha = 0.6f))
+                        }
+                        Text(
+                            defaultMode.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Charcoal.copy(alpha = 0.75f)
+                        )
+                    }
+                }
+            }
+
+            Text("or choose", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            val others = RotationMode.entries.filter { it != defaultMode }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                others.forEach { mode ->
+                    Surface(
+                        onClick = { onRotate(mode) },
+                        shape = MaterialTheme.shapes.medium,
+                        color = SurfaceElevated,
+                        border = BorderStroke(1.dp, OutlineSoft),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 64.dp)
+                    ) {
+                        Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                mode.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextPrimary,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
             }
+            Text(
+                "Change the default in Settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextMuted
+            )
             Text(
                 "Wrong final rally? Tap Undo at the top.",
                 style = MaterialTheme.typography.bodySmall,

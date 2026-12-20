@@ -102,5 +102,7 @@ data class SettingsEntity(
     val winByTwo: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val midpointAlert: Boolean = true,
-    val defaultDoubles: Boolean = true
+    val defaultDoubles: Boolean = true,
+    /** RotationMode name shown as the main choice when a game ends. */
+    @ColumnInfo(defaultValue = "'ALL_TO_QUEUE'") val defaultRotation: String = "ALL_TO_QUEUE"
 )

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.picklecourt.app.data.db.SettingsEntity
 import com.picklecourt.app.data.repository.PickleRepository
+import com.picklecourt.app.engine.RotationMode
 import com.picklecourt.app.util.Haptics
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ class SettingsViewModel(
     fun setMidpointAlert(on: Boolean) = update { it.copy(midpointAlert = on) }
     fun setHaptics(on: Boolean) = update { it.copy(hapticsEnabled = on) }
     fun setDefaultDoubles(doubles: Boolean) = update { it.copy(defaultDoubles = doubles) }
+    fun setDefaultRotation(mode: RotationMode) = update { it.copy(defaultRotation = mode.name) }
 
     fun testHaptics() {
         haptics.win()

@@ -16,7 +16,13 @@ enum class RotationMode(val label: String, val description: String) {
     REMATCH(
         "Rematch",
         "Same teams run it back from 0-0-2. Losers serve first."
-    )
+    );
+
+    companion object {
+        /** Saved setting name -> mode. Falls back to All to Queue. */
+        fun fromName(name: String?): RotationMode =
+            entries.firstOrNull { it.name == name } ?: ALL_TO_QUEUE
+    }
 }
 
 data class QueueCandidate(

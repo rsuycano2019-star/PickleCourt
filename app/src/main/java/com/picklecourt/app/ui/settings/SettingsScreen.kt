@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.picklecourt.app.engine.RotationMode
 import com.picklecourt.app.ui.components.*
 import com.picklecourt.app.ui.theme.*
 
@@ -105,6 +106,49 @@ fun SettingsScreen() {
                 Text("Default format", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 FormatToggle(isDoubles = s.defaultDoubles, onChange = { vm.setDefaultDoubles(it) })
+            }
+
+            SettingsCard {
+                Text("Default after a match", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Shown as the main button when a game ends. The other options are still one tap away.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                val current = RotationMode.fromName(s.defaultRotation)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RotationMode.entries.forEach { mode ->
+                        val selected = mode == current
+                        Surface(
+                            onClick = { vm.setDefaultRotation(mode) },
+                            shape = MaterialTheme.shapes.medium,
+                            color = if (selected) VoltDim else SurfaceHigh,
+                            border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Volt else OutlineSoft),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = { vm.setDefaultRotation(mode) },
+                                    colors = RadioButtonDefaults.colors(selectedColor = Volt)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        mode.label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (selected) Volt else TextPrimary
+                                    )
+                                    Text(mode.description, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             SectionLabel("Feel")
